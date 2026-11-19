@@ -1,0 +1,14 @@
+# Belongs to ONE PC: never committed, never replaced by an update
+config.json
+secrets.json
+install-result.txt
+version.json
+update.json.local
+logs/
+state/
+backup/
+Sent/
+*.zip
+
+# Built on each PC from launchers/*.cs (Build-Launchers.ps1), so they never travel through git
+*.exe
