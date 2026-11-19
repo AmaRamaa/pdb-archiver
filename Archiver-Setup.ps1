@@ -61,7 +61,7 @@ $modeChoices = @(
     @{ Key = 'standard';  Text = 'Always standard (one request)' }
 )
 $hintRules = @(
-    @('Invalid login credentials|invalid_grant', 'The uploader email or password is wrong, or that user does not exist in this project (Supabase > Authentication > Users).'),
+    @('Invalid login credentials|invalid_grant|invalid_credentials', 'The uploader email or password typed on the Settings tab is wrong, or that user does not exist in this project (Supabase > Authentication > Users). This test uses what is typed in this window, not what the background program has saved: tick "Show" next to the password to check it.'),
     @('Email not confirmed', 'The uploader user is not confirmed. Re-create it in Authentication > Users with Auto Confirm User ticked.'),
     @('row-level security', 'Supabase refused the write. Run supabase-setup.sql in the SQL Editor, and make sure the email inside its policies is the same as the uploader email here.'),
     @('Bucket not found', 'The bucket does not exist. Run supabase-setup.sql, or create a private bucket with exactly this name.'),
@@ -548,7 +548,10 @@ function Invoke-LoginTest {
             Add-Line "[ OK ] Project reachable and the key is accepted: $url"
         } catch {
             $msg = Get-ErrorText $_
-            Add-Line "[FAIL] Could not reach the project: $msg"; Add-Hint $msg
+            Add-Line "[FAIL] Could not reach the project: $msg"
+            # Every Supabase project answers on this address, so a 404 here can only mean the project URL itself is wrong.
+            if ($msg -match 'HTTP 404') { Add-Line 'HINT: Supabase did not recognise that address. The project URL must be exactly https://<project-ref>.supabase.co with nothing after .co: copy it from Supabase > Project Settings > API > Project URL (not the address of a dashboard page).' }
+            else { Add-Hint $msg }
             Set-Verdict 'fail' "$cross Cannot reach the project"; return
         }
         try {
