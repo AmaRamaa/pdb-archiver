@@ -1,6 +1,7 @@
 # Belongs to ONE PC: never committed, never replaced by an update
 config.json
 secrets.json
+github-token.txt
 install-result.txt
 version.json
 update.json.local

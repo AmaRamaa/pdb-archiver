@@ -112,9 +112,17 @@ The program lives in a git repository. Updates go **from the development PC to t
 3. Something wrong? `Update-Archiver.ps1 -Rollback` puts the previous files back. `-Check` only reports whether an update is available.
    `-Source <folder or .zip>` updates without internet (USB stick).
 
-`update.json` holds `{ "Repo": "owner/name", "Branch": "main" }`. For a **private** repository, put a read-only token in `secrets.json` as
-`"GitHubToken": "..."` (or in the `PDB_GITHUB_TOKEN` environment variable). Only update from a repository you control: an update replaces scripts that run
-on that PC (the background program runs as SYSTEM). The first time, copy the whole folder over once (zip); after that the updater does the rest.
+`update.json` holds `{ "Repo": "owner/name", "Branch": "main" }`. The repository (`AmaRamaa/pdb-archiver`) is **private**, so the other PC needs a
+**read-only token**, saved once as the first line of a file named `github-token.txt` next to `Update-Archiver.ps1`. That file is never replaced or
+published by an update. (It is not `secrets.json` because the installer locks that file to administrators, so a normal user's updater could not read it.)
+Create the token once, on github.com signed in as the owner:
+1. Settings > Developer settings > Personal access tokens > *Fine-grained tokens* > *Generate new token*.
+2. *Repository access*: **Only select repositories** > `pdb-archiver`. *Permissions* > Repository permissions > **Contents: Read-only**, nothing else. Pick an expiry
+   (when it expires, the updater says "refused": make a new token and replace the line).
+3. Copy the token (GitHub shows it once) into `github-token.txt`. It also works as the `PDB_GITHUB_TOKEN` environment variable.
+
+Only update from a repository you control: an update replaces scripts that run on that PC (the background program runs as SYSTEM). The first time, copy the
+whole folder over once (zip); after that the updater does the rest.
 
 ## If a program does not open
 
@@ -195,7 +203,7 @@ Command-line alternative: copy `config.example.json` to `config.json` and edit i
 | `PdbArchiver-Setup.exe`, `-Live.exe`, `-Update.exe` | Double-click launchers for the three programs above, with clear error messages |
 | `launchers\`, `Build-Launchers.ps1` | Source of the .exe files, and a script that rebuilds them on your own PC with the C# compiler built into Windows |
 | `Install-Archiver.ps1` | Registers / removes the start-at-boot task |
-| `config.json`, `secrets.json` | Settings of this PC (never replaced by an update); the password lives only in `secrets.json` |
+| `config.json`, `secrets.json`, `github-token.txt` | Settings of this PC (never replaced by an update); the uploader password lives only in `secrets.json`; `github-token.txt` is the read-only token for the private update repository |
 | `config.example.json`, `update.json` | A settings template with every option; the repository the updater pulls from |
 | `supabase-setup.sql` | Supabase setup (bucket, table, permissions, month-end clean-up rule); safe to run again |
 | `Publish-Update.ps1` | Development PC only: check, commit and push a new version |

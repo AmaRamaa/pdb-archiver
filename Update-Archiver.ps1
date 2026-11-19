@@ -4,7 +4,8 @@
 
 .DESCRIPTION
     Settings: update.json next to this file: { "Repo": "owner/name", "Branch": "main" }.
-    For a private repository put a read-only token in secrets.json as "GitHubToken" (or in the PDB_GITHUB_TOKEN environment variable).
+    For a private repository save a read-only token (one line) in a file named github-token.txt next to this script
+    (or in the PDB_GITHUB_TOKEN environment variable; secrets.json also works, but it is locked once the background task is installed).
 
     What it does:
       1. asks GitHub for the newest commit of the branch and compares it with version.json (what is installed now);
@@ -41,7 +42,7 @@ $here = if ($PSScriptRoot) { $PSScriptRoot } elseif ($PSCommandPath) { Split-Pat
 $root = if ($ProgramFolder) { $ProgramFolder.TrimEnd('\') } else { $here }
 
 # Files and folders that belong to THIS PC and are never replaced by an update.
-$keepNames = @('config.json', 'secrets.json', 'install-result.txt', 'version.json', 'update.json')
+$keepNames = @('config.json', 'secrets.json', 'github-token.txt', 'install-result.txt', 'version.json', 'update.json')
 $keepDirs  = @('logs', 'state', 'backup', 'Sent', '.git')
 $devOnly   = @('Publish-Update.ps1')      # only useful on the development PC; never copied to the other PC
 $required  = @('Upload-ToSupabase.ps1', 'Archiver-Setup.ps1', 'Archiver-Live.ps1', 'Install-Archiver.ps1', 'Update-Archiver.ps1')
@@ -98,7 +99,7 @@ function Invoke-GitHub([string]$ApiPath, [string]$OutFile) {
         return (Invoke-RestMethod -Uri $uri -Headers $h -TimeoutSec 60)
     } catch {
         $s = Get-Status $_
-        if ($s -eq 404) { throw "GitHub says 'not found' for $uri. Check Repo and Branch in update.json. If the repository is private, put a read-only token in secrets.json as GitHubToken." }
+        if ($s -eq 404) { throw "GitHub says 'not found' for $uri. Check Repo and Branch in update.json. If the repository is private, save a read-only token (one line) in a file named github-token.txt next to Update-Archiver.ps1." }
         if ($s -eq 401 -or $s -eq 403) { throw "GitHub refused the request (HTTP $s): the token is wrong or expired, or too many requests were made. Wait a few minutes and try again." }
         if ($s -eq 0) { throw "Could not reach GitHub ($($_.Exception.Message)). Check this PC's internet connection." }
         throw "GitHub answered HTTP $s for $uri : $($_.Exception.Message)"
@@ -193,10 +194,20 @@ try {
             if (-not $cfg -or -not $cfg.Repo -or "$($cfg.Repo)" -match 'CHANGE-ME') { throw 'update.json is missing or has no Repo. It must look like: { "Repo": "owner/name", "Branch": "main" }' }
             $repo = [string]$cfg.Repo
             $branch = if ($cfg.Branch) { [string]$cfg.Branch } else { 'main' }
+            # A private repository needs a read-only token. Looked for in: the PDB_GITHUB_TOKEN environment variable, then the file
+            # github-token.txt next to this script (first line; it is never locked, unlike secrets.json), then secrets.json.
             $script:token = $env:PDB_GITHUB_TOKEN
-            $sec = Read-Json (Join-Path $root 'secrets.json')
-            if (-not $script:token -and $sec -and $sec.GitHubToken) { $script:token = [string]$sec.GitHubToken }
-            Say "Update source : GitHub $repo ($branch)$(if ($script:token) { ', with a token' })"
+            $tokenFrom = if ($script:token) { 'the PDB_GITHUB_TOKEN environment variable' } else { '' }
+            $tokenFile = Join-Path $root 'github-token.txt'
+            if (-not $script:token -and (Test-Path -LiteralPath $tokenFile)) {
+                $lines = @(Get-Content -LiteralPath $tokenFile -ErrorAction SilentlyContinue | Where-Object { $_ -and $_.Trim() -and $_.Trim() -notmatch '^#' })
+                if ($lines.Count) { $script:token = $lines[0].Trim(); $tokenFrom = 'github-token.txt' }
+            }
+            if (-not $script:token) {
+                $sec = Read-Json (Join-Path $root 'secrets.json')      # a normal user cannot read it once the installer has locked it
+                if ($sec -and $sec.GitHubToken) { $script:token = [string]$sec.GitHubToken; $tokenFrom = 'secrets.json' }
+            }
+            Say "Update source : GitHub $repo ($branch)$(if ($script:token) { ", using the token from $tokenFrom" })"
 
             $c = Invoke-GitHub "/repos/$repo/commits/$branch"
             $remote = [pscustomobject]@{ sha = [string]$c.sha; date = [string]$c.commit.committer.date; message = ([string]$c.commit.message -split "`n")[0] }

@@ -479,7 +479,13 @@ function Save-Settings {
     try {
         Write-JsonFile $ConfigPath (Get-FormConfig)
         if ($txtPass.Text) {
-            Write-JsonFile $SecretsPath ([ordered]@{ UploaderEmail = $txtEmail.Text.Trim(); UploaderPassword = $txtPass.Text })
+            $sec = [ordered]@{ UploaderEmail = $txtEmail.Text.Trim(); UploaderPassword = $txtPass.Text }
+            $old = Read-JsonFile $SecretsPath
+            if ($old -and $old -isnot [bool]) {
+                # keep any other entries that were in the file (for example a GitHubToken), only the login is replaced
+                foreach ($p in $old.PSObject.Properties) { if ($p.Name -notin 'UploaderEmail', 'UploaderPassword') { $sec[$p.Name] = $p.Value } }
+            }
+            Write-JsonFile $SecretsPath $sec
             $script:secretsLocked = $false
         }
     } catch [System.UnauthorizedAccessException] {
